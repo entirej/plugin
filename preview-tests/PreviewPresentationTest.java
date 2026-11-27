@@ -79,6 +79,9 @@ public class PreviewPresentationTest {
         EJPluginBlockProperties columns=block("MultiRecord","technicalTable");
         PreviewNode selected=PreviewRegressionTest.builder().build(columns.getFormProperties(),columns,900,700);
         check(PreviewRegressionTest.paintedText(selected).contains("Runtime column"),"real table column captions are preserved");
+        check(selected.getChildren().get(0).getColumnLabels().equals(Arrays.asList("Runtime column","")),
+            "blank icon/action table headers keep their column slot without exposing the technical item id");
+        check(!PreviewRegressionTest.paintedText(selected).contains("technicalIconColumn"),"blank table headers stay blank when painted");
         EJPluginCanvasProperties popup=canvas(form,"technicalPopup",EJCanvasType.POPUP,480,220);
         EJPluginCanvasProperties popupTabs=canvas(form,"technicalPopupTabs",EJCanvasType.TAB,420,140);
         EJPluginTabPageProperties popupPage=new EJPluginTabPageProperties(popupTabs,"popupPage");popupPage.setPageTitle("Popup details");
@@ -92,8 +95,10 @@ public class PreviewPresentationTest {
             && PreviewRegressionTest.paintedText(popupRuntime).contains("Popup details"),"popup form-preview mode omits technical headings while preserving real tab captions");
     }
     static EJPluginBlockProperties block(String renderer,String name) throws Exception {
-        String xml="<block name='"+name+"'><blockRendererName>"+renderer+"</blockRendererName><itemList><item name='column'><itemRendererName>TextItem</itemRendererName></item></itemList>"
-            +"<mainScreen><itemGroupList><itemGroup name='columns'><itemGroupItemList><item referencedItemName='column'><label>Runtime column</label></item></itemGroupItemList></itemGroup></itemGroupList></mainScreen></block>";
+        String xml="<block name='"+name+"'><blockRendererName>"+renderer+"</blockRendererName><itemList><item name='column'><itemRendererName>TextItem</itemRendererName></item>"
+            +"<item name='technicalIconColumn'><itemRendererName>ImageItem</itemRendererName></item></itemList>"
+            +"<mainScreen><itemGroupList><itemGroup name='columns'><itemGroupItemList><item referencedItemName='column'><label>Runtime column</label></item>"
+            +"<item referencedItemName='technicalIconColumn'><label></label></item></itemGroupItemList></itemGroup></itemGroupList></mainScreen></block>";
         return PreviewRegressionTest.loadBlock(Paths.get("renderer-presentation.form"),DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new InputSource(new StringReader(xml))).getDocumentElement());
     }
 }

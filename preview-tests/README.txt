@@ -15,6 +15,8 @@ Optional real-form checks (read-only, no database/application startup):
   -SourceDirectory can select an exported previous source revision for comparison.
 
 The focused tests retain the TM03.2, TM03.4, TM03.5 and TM04.2 regression cases.
+The same -FormsDirectory/-Corpus workflow accepts Builder or other applications;
+missing TEMOS-only focused fixtures are explicitly reported as skipped, not passed.
 Corpus mode also reconstructs local main-form canvas trees. No customer forms
 are copied into this repository. It uses the real model builder, descriptor
 fallback, layout solver and figure painter. Renderer definition loading is stubbed
@@ -121,3 +123,15 @@ Interaction tests send real SWT mouse-down/up events through a GEF viewer for
 top/bottom tabs and stacked pages in form/design modes. Optional workbench
 adapter lookups and tooltip extensions use standalone test substitutes; the
 full Eclipse workbench/outline wiring still needs a manual acceptance check.
+
+Overflowing tab/stack navigation
+------------------------------
+When page captions do not fit, the active caption stays in view and previous/next
+arrows make every page reachable. Oversized captions are clipped inside their tab,
+not over adjacent tabs or navigation controls. Strips that fit retain their layout.
+Interaction checks traverse all pages forward and backward through real SWT/GEF
+mouse events, for top/bottom tabs and stacked pages in form/design modes, including
+a caption wider than the whole strip. They verify the preview root, active content
+and outline source selection are preserved.
+Blank table action/icon headers retain their column slot and literal blank caption;
+technical item names are not substituted for intentionally empty header text.

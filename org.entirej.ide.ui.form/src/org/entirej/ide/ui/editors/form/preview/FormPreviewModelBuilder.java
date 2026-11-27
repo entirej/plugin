@@ -571,7 +571,9 @@ public class FormPreviewModelBuilder
                         {
                             if (labels != null)
                             {
-                                labels.add(value(item.getLabel(), item.getReferencedItemName()));
+                                // Icon/action columns deliberately have no caption. The native
+                                // table preview uses the literal label, not the technical item id.
+                                labels.add(item.getLabel() == null ? "" : item.getLabel());
                             }
                             if (alignments != null)
                             {

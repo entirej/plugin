@@ -655,15 +655,14 @@ public class PreviewNodeFigure extends Figure
         int maxRight = area.x + area.width - 1;
         int selectedIndex = model.getSelectedTabIndex();
         int height = tabHeight();
+        int navigationWidth = tabNavigationWidth(area);
+        int[] widths = visibleTabWidths(area, navigationWidth);
         org.eclipse.swt.graphics.Font originalFont = graphics.getFont();
         for (int i = 0; i < model.getTabLabels().size(); i++)
         {
             String label = model.getTabLabels().get(i);
-            int width = tabWidth(label);
-            if (tabX + width > maxRight)
-            {
-                break;
-            }
+            int width = widths[i];
+            if (width == 0) continue;
             boolean selected = i == selectedIndex;
             if (model.getPreviewTheme() != null)
                 graphics.setFont(model.getPreviewTheme().font(selected ? "CTabItem:selected" : "CTabItem", null));
@@ -674,7 +673,10 @@ public class PreviewNodeFigure extends Figure
             graphics.setForegroundColor(ColorConstants.black);
             int[] padding = model.getPreviewTheme() == null ? new int[] {3, 6, 3, 6}
                     : model.getPreviewTheme().box(selected ? "CTabItem:selected" : "CTabItem", null, "padding");
+            graphics.pushState();
+            graphics.clipRect(new Rectangle(tabX + 1, tabY + 1, Math.max(0, width - 2), Math.max(0, height - 2)));
             graphics.drawText(label, tabX + padding[3], tabY + padding[0]);
+            graphics.popState();
             if (selected)
             {
                 // Erase the folder edge under (or above) the active tab so it reads as connected.
@@ -683,6 +685,12 @@ public class PreviewNodeFigure extends Figure
                 graphics.drawLine(tabX + 1, edgeY, tabX + width - 1, edgeY);
             }
             tabX += width - 1;
+        }
+        if (navigationWidth > 0)
+        {
+            drawTabArrow(graphics, maxRight - 2 * navigationWidth, tabY, navigationWidth, height, false, selectedIndex > 0);
+            drawTabArrow(graphics, maxRight - navigationWidth, tabY, navigationWidth, height, true,
+                    selectedIndex < model.getTabLabels().size() - 1);
         }
         if (model.getTabLabels().isEmpty() && model.isDesignHintsVisible())
         {
@@ -693,6 +701,58 @@ public class PreviewNodeFigure extends Figure
         int edgeY = model.isTabsAtBottom() ? tabY - 1 : tabY + height + 1;
         graphics.drawLine(area.x, edgeY, area.x + area.width, edgeY);
         graphics.setFont(originalFont);
+    }
+
+    // Keep the active page visible when captions exceed the strip width. Previously the
+    // painter and hit tester stopped at the first non-fitting tab, making later Builder
+    // stack pages unreachable. Navigation changes pages, not the preview root/selection mode.
+    private int tabNavigationWidth(Rectangle area)
+    {
+        long total = 0;
+        for (String label : model.getTabLabels()) total += tabWidth(label) - 1;
+        return total + 1 > Math.max(0, area.width - 1) ? Math.min(22, Math.max(0, (area.width - 1) / 3)) : 0;
+    }
+
+    private int[] visibleTabWidths(Rectangle area, int navigationWidth)
+    {
+        int[] widths = new int[model.getTabLabels().size()];
+        if (widths.length == 0 || area.width < 2) return widths;
+        int available = Math.max(1, area.width - 1 - 2 * navigationWidth);
+        int first = 0;
+        if (navigationWidth > 0)
+        {
+            first = Math.max(0, Math.min(widths.length - 1, model.getSelectedTabIndex()));
+            int used = Math.min(available, tabWidth(model.getTabLabels().get(first)));
+            while (first > 0)
+            {
+                int previous = tabWidth(model.getTabLabels().get(first - 1));
+                if (used + previous - 1 > available) break;
+                used += previous - 1;
+                first--;
+            }
+        }
+        for (int i = first; i < widths.length; i++)
+        {
+            int width = tabWidth(model.getTabLabels().get(i));
+            if (i == first) width = Math.min(width, available);
+            if (width > available) break;
+            widths[i] = width;
+            available -= width - 1;
+        }
+        return widths;
+    }
+
+    private void drawTabArrow(Graphics graphics, int x, int y, int width, int height, boolean next, boolean enabled)
+    {
+        graphics.setBackgroundColor(ColorConstants.buttonLightest);
+        graphics.fillRectangle(x, y, width, height);
+        graphics.setForegroundColor(ColorConstants.gray);
+        graphics.drawRectangle(x, y, width, height);
+        graphics.setForegroundColor(enabled ? ColorConstants.black : ColorConstants.lightGray);
+        int centerX = x + width / 2, centerY = y + height / 2;
+        int direction = next ? 1 : -1;
+        graphics.drawLine(centerX - direction * 2, centerY - 4, centerX + direction * 2, centerY);
+        graphics.drawLine(centerX + direction * 2, centerY, centerX - direction * 2, centerY + 4);
     }
 
     /**
@@ -864,14 +924,18 @@ public class PreviewNodeFigure extends Figure
         }
 
         int maxRight = area.x + area.width - 1;
+        int navigationWidth = tabNavigationWidth(area);
+        if (navigationWidth > 0 && x >= maxRight - 2 * navigationWidth && x < maxRight)
+        {
+            int selected = model.getSelectedTabIndex();
+            int target = selected + (x < maxRight - navigationWidth ? -1 : 1);
+            return target >= 0 && target < model.getTabLabels().size() ? target : -1;
+        }
+        int[] widths = visibleTabWidths(area, navigationWidth);
         for (int i = 0; i < model.getTabLabels().size(); i++)
         {
-            String label = model.getTabLabels().get(i);
-            int width = tabWidth(label);
-            if (tabX + width > maxRight)
-            {
-                return -1;
-            }
+            int width = widths[i];
+            if (width == 0) continue;
             if (x >= tabX && x <= tabX + width)
             {
                 return i;
